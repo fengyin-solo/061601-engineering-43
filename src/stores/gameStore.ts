@@ -13,6 +13,7 @@ import {
   getNextTimeSlot,
   getMoodLabel
 } from '../utils/gameUtils'
+import { validateGameConfig } from '../utils/configValidator'
 
 export interface CharacterState {
   id: string
@@ -449,6 +450,27 @@ export const useGameStore = defineStore('game', () => {
     if (logs.value.length === 0) {
       addLog('system', '🎮 游戏开始！欢迎来到恋爱物语')
     }
+
+    if (import.meta.env.DEV) {
+      const result = validateGameConfig(gameConfig)
+      if (!result.passed) {
+        console.group('🔍 游戏配置校验失败')
+        for (const err of result.errors) {
+          console.error(`❌ [${err.rule}] ${err.message} → ${err.location}`)
+        }
+        for (const warn of result.warnings) {
+          console.warn(`⚠️ [${warn.rule}] ${warn.message} → ${warn.location}`)
+        }
+        console.groupEnd()
+      } else if (result.warnings.length > 0) {
+        console.group('🔍 游戏配置校验通过（有警告）')
+        for (const warn of result.warnings) {
+          console.warn(`⚠️ [${warn.rule}] ${warn.message} → ${warn.location}`)
+        }
+        console.groupEnd()
+      }
+    }
+
     checkAndTriggerEvent()
   }
 
