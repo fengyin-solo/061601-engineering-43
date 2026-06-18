@@ -14,6 +14,7 @@ import {
   getMoodLabel
 } from '../utils/gameUtils'
 import { validateGameConfig } from '../utils/configValidator'
+import { validateEventChoiceEffects, type GameState } from '../utils/runtimeValidator'
 
 export interface CharacterState {
   id: string
@@ -362,8 +363,27 @@ export const useGameStore = defineStore('game', () => {
     addLog('event', `📖 触发事件：${event.title}`, event.characterId)
   }
 
+  function snapshotState(): GameState {
+    return {
+      day: day.value,
+      timeSlot: timeSlot.value,
+      actionsRemaining: actionsRemaining.value,
+      resources: resources.value,
+      characters: JSON.parse(JSON.stringify(characters.value)),
+      selectedCharacterId: selectedCharacterId.value,
+      flags: [...flags.value],
+      triggeredEvents: [...triggeredEvents.value],
+      collectedCards: [...collectedCards.value],
+      logs: JSON.parse(JSON.stringify(logs.value)),
+      history: [],
+      darkMode: darkMode.value
+    }
+  }
+
   function handleEventChoice(choice: EventChoice) {
     saveHistory()
+
+    const stateBefore = snapshotState()
 
     choice.effects.forEach(effect => {
       if (effect.affinityChange !== undefined) {
@@ -392,6 +412,22 @@ export const useGameStore = defineStore('game', () => {
         collectedCards.value.push(choice.addCardId)
         const card = gameConfig.cards.find(c => c.id === choice.addCardId)
         addLog('system', `🎴 获得卡牌：${card?.name || choice.addCardId}`)
+      }
+    }
+
+    if (import.meta.env.DEV) {
+      const stateAfter = snapshotState()
+      const rewardIssues = validateEventChoiceEffects(stateBefore, stateAfter, choice, gameConfig)
+      if (rewardIssues.length > 0) {
+        console.group('🚨 事件选项奖励发放异常')
+        for (const ri of rewardIssues) {
+          if (ri.severity === 'error') {
+            console.error(`❌ [${ri.rule}] ${ri.message} → ${ri.location}`)
+          } else {
+            console.warn(`⚠️ [${ri.rule}] ${ri.message} → ${ri.location}`)
+          }
+        }
+        console.groupEnd()
       }
     }
 

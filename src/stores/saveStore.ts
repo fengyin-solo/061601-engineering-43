@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useGameStore } from './gameStore'
+import gameConfig from '../config/gameConfig'
+import { validateGameState, type GameState } from '../utils/runtimeValidator'
 
 export interface SaveSlot {
   id: number
@@ -78,6 +80,34 @@ export const useSaveStore = defineStore('save', () => {
       gameStore.logs = state.logs
       gameStore.history = state.history
       gameStore.darkMode = state.darkMode
+
+      const runtimeState: GameState = {
+        day: state.day,
+        timeSlot: state.timeSlot,
+        actionsRemaining: state.actionsRemaining,
+        resources: state.resources,
+        characters: state.characters,
+        selectedCharacterId: state.selectedCharacterId,
+        flags: state.flags,
+        triggeredEvents: state.triggeredEvents,
+        collectedCards: state.collectedCards,
+        logs: state.logs,
+        history: state.history,
+        darkMode: state.darkMode
+      }
+
+      const result = validateGameState(runtimeState, gameConfig)
+      if (!result.passed) {
+        console.group('🚨 存档加载后运行时状态校验失败')
+        for (const err of result.errors) {
+          console.error(`❌ [${err.rule}] ${err.message} → ${err.location}`)
+        }
+        for (const warn of result.warnings) {
+          console.warn(`⚠️ [${warn.rule}] ${warn.message} → ${warn.location}`)
+        }
+        console.groupEnd()
+      }
+
       return true
     } catch (e) {
       console.error('Failed to deserialize game state:', e)

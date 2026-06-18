@@ -9,7 +9,9 @@
     "typecheck": "vue-tsc --noEmit",
     "preview": "vite preview",
     "validate": "tsx scripts/validate-config.ts",
-    "prebuild": "npm run validate"
+    "test:regression": "tsx scripts/runtime-regression.ts",
+    "check": "npm run validate && npm run test:regression",
+    "prebuild": "npm run check"
   },
   "dependencies": {
     "pinia": "^2.1.7",
